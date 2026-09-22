@@ -30,6 +30,23 @@ const findContact = (nama) => {
   return c;
 };
 
+// menimpa file .json dengan baru
+const saveContact = (contacts) => {
+  fs.writeFileSync("data/contact.json", JSON.stringify(contacts, null, 2));
+};
+
+// nambah contact
+const addContact = (contact) => {
+  const contacts = loadContact();
+  contacts.push(contact);
+  saveContact(contacts);
+};
+
+// cek nama duplikat
+const cekDuplikat = (nama) => {
+  const contacts = loadContact();
+  return contacts.find((contact) => contact.nama === nama);
+};
 // // simpan fungsi simpan
 // const simpanContact = (nama, email, nohp) => {
 //   const jwb = { nama, email, nohp };
@@ -115,4 +132,4 @@ const findContact = (nama) => {
 //   console.log(chalk.green(`${nama} berhasil dihapus!`));
 // };
 
-export { loadContact, findContact };
+export { loadContact, findContact, addContact, cekDuplikat };
