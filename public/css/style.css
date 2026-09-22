@@ -1,0 +1,7 @@
+body {
+  background-color: #eee;
+}
+
+.table {
+  --bs-table-bg: #eee;
+}

@@ -1,0 +1,15 @@
+<div class="container mt-3">
+  <h1>Hallo...</h1>
+  <h2>Selamat datang di website <%= nama %></h2>
+  <h4>daftar mahasiswa : </h4>
+  <% if (mhs.length < 1) { %>
+   <p>Data mahaiswa masih kosong!</p>
+  <% } else { %>
+  <% mhs.forEach(m => { %>
+    <ul>
+      <li><%= m.nama %></li>
+      <li><%= m.email %></li>
+    </ul>
+  <% }) %>
+  <% } %>
+</div>
