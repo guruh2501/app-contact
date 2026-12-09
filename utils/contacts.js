@@ -11,14 +11,14 @@ if (!fs.existsSync(dirPath)) {
 }
 
 // membuat file .json
-const filePath = "./data/contact.json";
+const filePath = "./data/contacts.json";
 if (!fs.existsSync(filePath)) {
   fs.writeFileSync(filePath, "[]", "utf-8");
 }
 
 // load contact
 const loadContact = () => {
-  const file = fs.readFileSync("data/contact.json", "utf-8");
+  const file = fs.readFileSync("data/contacts.json", "utf-8");
   const contact = JSON.parse(file);
   return contact;
 };
@@ -32,7 +32,7 @@ const findContact = (nama) => {
 
 // menimpa file .json dengan baru
 const saveContact = (contacts) => {
-  fs.writeFileSync("data/contact.json", JSON.stringify(contacts, null, 2));
+  fs.writeFileSync("data/contacts.json", JSON.stringify(contacts, null, 2));
 };
 
 // nambah contact
