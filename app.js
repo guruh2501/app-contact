@@ -28,6 +28,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // konfigurasi flash
 app.use(cookieParser("secret"));
+
 app.use(
   session({
     secret: "secret",
@@ -35,7 +36,27 @@ app.use(
     saveUninitialized: true,
   }),
 );
+
 app.use(flash());
+
+// koneksi database
+let dbPromise;
+
+app.use(async (req, res, next) => {
+  try {
+    if (!dbPromise) {
+      dbPromise = connectDB().catch((error) => {
+        dbPromise = null;
+        throw error;
+      });
+    }
+
+    await dbPromise;
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 // halaman home
 app.get("/", (req, res) => {
@@ -206,13 +227,19 @@ app.use((req, res) => {
   res.status(404).send("<h1>404</h1>");
 });
 
-// koneksi database dan menjalankan server
-connectDB()
-  .then(() => {
-    app.listen(port, () => {
-      console.log(`Server in running http://localhost:${port}...`);
-    });
-  })
-  .catch((error) => {
-    console.error("Gagal menjalankan aplikasi:", error.message);
+// error handler
+app.use((error, req, res, next) => {
+  console.error(error);
+
+  res.status(500).send("Terjadi kesalahan pada server.");
+});
+
+// menjalankan server lokal
+if (process.env.NODE_ENV !== "production") {
+  app.listen(port, () => {
+    console.log(`Server running http://localhost:${port}`);
   });
+}
+
+// export aplikasi untuk Vercel
+export default app;
