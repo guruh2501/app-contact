@@ -1,5 +1,8 @@
 import express from "express";
 import expressEjsLayouts from "express-ejs-layouts";
+import "dotenv/config";
+import connectDB from "./config/db.js";
+
 import {
   loadContact,
   findContact,
@@ -8,7 +11,8 @@ import {
   deleteContact,
   updateContacts,
 } from "./utils/contacts.js";
-import { body, query, validationResult, check } from "express-validator";
+
+import { body, validationResult, check } from "express-validator";
 import session from "express-session";
 import cookieParser from "cookie-parser";
 import flash from "connect-flash";
@@ -16,12 +20,13 @@ import flash from "connect-flash";
 const app = express();
 const port = 3000;
 
-app.set("view engine", "ejs"); // gunakan ejs
-app.use(expressEjsLayouts); // terparty midelware
-app.use(express.static("public")); // buit in midleware
-app.use(express.urlencoded());
+// konfigurasi EJS
+app.set("view engine", "ejs");
+app.use(expressEjsLayouts);
+app.use(express.static("public"));
+app.use(express.urlencoded({ extended: true }));
 
-// configurasi flash
+// konfigurasi flash
 app.use(cookieParser("secret"));
 app.use(
   session({
@@ -32,6 +37,7 @@ app.use(
 );
 app.use(flash());
 
+// halaman home
 app.get("/", (req, res) => {
   const mhs = [
     {
@@ -47,6 +53,7 @@ app.get("/", (req, res) => {
       email: "rifky@gmail.com",
     },
   ];
+
   res.render("index", {
     layout: "layouts/main-layout",
     nama: "Guruh Guniawan",
@@ -55,6 +62,7 @@ app.get("/", (req, res) => {
   });
 });
 
+// halaman about
 app.get("/about", (req, res) => {
   res.render("about", {
     layout: "layouts/main-layout",
@@ -62,8 +70,10 @@ app.get("/about", (req, res) => {
   });
 });
 
-app.get("/contact", (req, res) => {
-  const contacts = loadContact();
+// menampilkan semua contact
+app.get("/contact", async (req, res) => {
+  const contacts = await loadContact();
+
   res.render("contact", {
     layout: "layouts/main-layout",
     title: "halaman contact",
@@ -72,6 +82,7 @@ app.get("/contact", (req, res) => {
   });
 });
 
+// halaman tambah contact
 app.get("/contact/add", (req, res) => {
   res.render("add-contact", {
     layout: "layouts/main-layout",
@@ -79,48 +90,60 @@ app.get("/contact/add", (req, res) => {
   });
 });
 
+// menambahkan contact
 app.post(
   "/contact",
-  body("nama").custom((value) => {
-    const duplikat = cekDuplikat(value);
+  body("nama").custom(async (value) => {
+    const duplikat = await cekDuplikat(value);
+
     if (duplikat) {
       throw new Error("Nama Contact sudah ada!");
     }
+
     return true;
   }),
-  check(`email`, "email tidak valid!").isEmail(),
+  check("email", "email tidak valid!").isEmail(),
   check("nohp", "nohp tidak valid!").isMobilePhone("id-ID"),
-  (req, res) => {
+  async (req, res) => {
     const error = validationResult(req);
+
     if (!error.isEmpty()) {
-      // return res.status(404).json({ error: error.array() });
-      res.render("add-contact", {
+      return res.render("add-contact", {
         layout: "layouts/main-layout",
         title: "form tambah data contact",
         errors: error.array(),
       });
-    } else {
-      addContact(req.body);
-      req.flash("msg", "Data contact berhasil ditambahkan!");
-      res.redirect("/contact");
     }
+
+    await addContact(req.body);
+
+    req.flash("msg", "Data contact berhasil ditambahkan!");
+    res.redirect("/contact");
   },
 );
 
-app.get("/contact/delete/:nama", (req, res) => {
-  const contact = findContact(req.params.nama);
+// menghapus contact
+app.get("/contact/delete/:nama", async (req, res) => {
+  const contact = await findContact(req.params.nama);
+
   if (!contact) {
-    res.status(404);
-    res.send("<h1>404</h1>");
-  } else {
-    deleteContact(req.params.nama);
-    req.flash("msg", "Data contact berhasil dihapus!");
-    res.redirect("/contact");
+    return res.status(404).send("<h1>404</h1>");
   }
+
+  await deleteContact(req.params.nama);
+
+  req.flash("msg", "Data contact berhasil dihapus!");
+  res.redirect("/contact");
 });
 
-app.get("/contact/edit/:nama", (req, res) => {
-  const contact = findContact(req.params.nama);
+// halaman edit contact
+app.get("/contact/edit/:nama", async (req, res) => {
+  const contact = await findContact(req.params.nama);
+
+  if (!contact) {
+    return res.status(404).send("<h1>404</h1>");
+  }
+
   res.render("edit-contact", {
     layout: "layouts/main-layout",
     title: "halaman ubah data contact",
@@ -128,36 +151,49 @@ app.get("/contact/edit/:nama", (req, res) => {
   });
 });
 
+// mengubah contact
 app.post(
   "/contact/update",
-  body("nama").custom((value, { req }) => {
-    const duplikat = cekDuplikat(value);
-    if (value !== req.body.oldNama && duplikat) {
-      throw new Error("Nama Contact sudah ada!");
+  body("nama").custom(async (value, { req }) => {
+    if (value !== req.body.oldNama) {
+      const duplikat = await cekDuplikat(value);
+
+      if (duplikat) {
+        throw new Error("Nama Contact sudah ada!");
+      }
     }
+
     return true;
   }),
-  check(`email`, "email tidak valid!").isEmail(),
+  check("email", "email tidak valid!").isEmail(),
   check("nohp", "nohp tidak valid!").isMobilePhone("id-ID"),
-  (req, res) => {
+  async (req, res) => {
     const error = validationResult(req);
+
     if (!error.isEmpty()) {
-      res.render("edit-contact", {
+      return res.render("edit-contact", {
         layout: "layouts/main-layout",
         title: "form ubah data contact",
         errors: error.array(),
         contact: req.body,
       });
-    } else {
-      updateContacts(req.body);
-      req.flash("msg", "Data contact berhasil diubah!");
-      res.redirect("/contact");
     }
+
+    await updateContacts(req.body);
+
+    req.flash("msg", "Data contact berhasil diubah!");
+    res.redirect("/contact");
   },
 );
 
-app.get("/contact/:nama", (req, res) => {
-  const contact = findContact(req.params.nama);
+// halaman detail contact
+app.get("/contact/:nama", async (req, res) => {
+  const contact = await findContact(req.params.nama);
+
+  if (!contact) {
+    return res.status(404).send("<h1>404</h1>");
+  }
+
   res.render("detail", {
     layout: "layouts/main-layout",
     title: "halaman detail contact",
@@ -165,11 +201,18 @@ app.get("/contact/:nama", (req, res) => {
   });
 });
 
-app.use("/", (req, res) => {
-  res.status(404);
-  res.send("<h1>404</h1>");
+// halaman 404
+app.use((req, res) => {
+  res.status(404).send("<h1>404</h1>");
 });
 
-app.listen(port, () => {
-  console.log(`Server in running http://localhost:${port}...`);
-});
+// koneksi database dan menjalankan server
+connectDB()
+  .then(() => {
+    app.listen(port, () => {
+      console.log(`Server in running http://localhost:${port}...`);
+    });
+  })
+  .catch((error) => {
+    console.error("Gagal menjalankan aplikasi:", error.message);
+  });
